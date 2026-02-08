@@ -1,65 +1,151 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+// components
+import GroupListItems from "./components/group-list-items";
+
+const items = [
+  {
+    type: "Fruit",
+    name: "Apple",
+  },
+  {
+    type: "Vegetable",
+    name: "Broccoli",
+  },
+  {
+    type: "Vegetable",
+    name: "Mushroom",
+  },
+  {
+    type: "Fruit",
+    name: "Banana",
+  },
+  {
+    type: "Vegetable",
+    name: "Tomato",
+  },
+  {
+    type: "Fruit",
+    name: "Orange",
+  },
+  {
+    type: "Fruit",
+    name: "Mango",
+  },
+  {
+    type: "Fruit",
+    name: "Pineapple",
+  },
+  {
+    type: "Vegetable",
+    name: "Cucumber",
+  },
+  {
+    type: "Fruit",
+    name: "Watermelon",
+  },
+  {
+    type: "Vegetable",
+    name: "Carrot",
+  },
+];
+
+const timeoutDuration = 5000; // 5 seconds
 
 export default function Home() {
+  const [selectedItems, setSelectedItems] = useState<string[]>([]);
+  const timeoutsRef = useRef<{ [key: string]: NodeJS.Timeout }>({});
+
+  const groupedItems = items.reduce(
+    (acc, item) => {
+      if (!acc[item.type]) {
+        acc[item.type] = [];
+      }
+      acc[item.type].push(item.name);
+      return acc;
+    },
+    {} as { [key: string]: string[] },
+  );
+
+  // * Convert groupedItems to the format expected by GroupListItems
+  const formattedGroupedItems = useMemo(() => {
+    return Object.entries(groupedItems).reduce(
+      (acc, [type, names]) => {
+        acc[type] = names.filter((name) => selectedItems.includes(name));
+        return acc;
+      },
+      {} as { [key: string]: string[] },
+    );
+  }, [groupedItems, selectedItems]);
+
+  const onClickItem = (itemName: string) => {
+    setSelectedItems((prev) => {
+      if (prev.includes(itemName)) {
+        return prev.filter((name) => name !== itemName);
+      }
+      return [...prev, itemName];
+    });
+  };
+  const onClickSelectedItem = (itemName: string) => {
+    if (timeoutsRef.current[itemName]) {
+      clearTimeout(timeoutsRef.current[itemName]);
+      delete timeoutsRef.current[itemName];
+    }
+    setSelectedItems((prev) => prev.filter((name) => name !== itemName));
+  };
+
+  const removeItem = (itemName: string) => {
+    setSelectedItems((prev) => prev.filter((name) => name !== itemName));
+    if (timeoutsRef.current[itemName]) {
+      delete timeoutsRef.current[itemName];
+    }
+  };
+
+  useEffect(() => {
+    for (const itemName of selectedItems) {
+      if (!timeoutsRef.current[itemName]) {
+        timeoutsRef.current[itemName] = setTimeout(() => {
+          removeItem(itemName);
+        }, timeoutDuration);
+      }
+    }
+
+    return () => {
+      for (const timeout of Object.values(timeoutsRef.current)) {
+        clearTimeout(timeout);
+      }
+      timeoutsRef.current = {};
+    };
+  }, [selectedItems]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="container p-4 mx-auto">
+      <div className="flex overflow-hidden bg-white rounded-lg shadow-md gap-x-4">
+        {/* list of items */}
+        <div className="w-1/3 p-4">
+          {items
+            .filter((item) => !selectedItems.includes(item.name))
+            .map((item) => (
+              <button
+                key={item.name}
+                type="button"
+                className="w-full px-2 py-1 mb-2 text-left border rounded focus:outline-none focus:ring-2 focus:ring-blue-400"
+                onClick={() => onClickItem(item.name)}
+              >
+                <span className="text-sm font-semibold text-gray-400">
+                  {item.name}
+                </span>
+              </button>
+            ))}
+        </div>
+
+        {/* selected items */}
+        <GroupListItems
+          groupedItems={formattedGroupedItems}
+          onClickSelectedItem={onClickSelectedItem}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </div>
     </div>
   );
 }
